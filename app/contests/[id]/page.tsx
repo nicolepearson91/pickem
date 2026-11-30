@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import ContestView from "@/components/ContestView";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { fullName, realNameOf } from "@/lib/realname";
 import type { AppSettings, Contest, Game, Payment, Payout, PayoutInfo, Pick, Profile, Tiebreaker } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +27,13 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
     supabase.from("payout_info").select("user_id, venmo_handle, cashapp_tag"),
   ]);
   if (!contest.data) notFound();
+  // Real names are for the admin only (shown on the winnings list for paying out).
+  let realNames: Record<string, string> = {};
+  if (profile.is_admin) {
+    const { data: authList } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 });
+    realNames = Object.fromEntries((authList?.users ?? [])
+      .map((u) => [u.id, fullName(realNameOf(u.user_metadata))] as const).filter((e): e is [string, string] => !!e[1]));
+  }
 
   return (
     <ContestView
@@ -39,6 +48,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
       playerIds={(players.data ?? []) as string[]}
       payouts={(payouts.data ?? []) as Payout[]}
       payoutInfo={(payoutInfo.data ?? []) as PayoutInfo[]}
+      realNames={realNames}
       settings={settings.data ?? { venmo_handle: null, cashapp_tag: null, apple_cash_contact: null }}
     />
   );

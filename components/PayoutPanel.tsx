@@ -9,9 +9,9 @@ import type { Payout, PayoutInfo } from "@/lib/types";
 
 const METHOD: Record<string, string> = { venmo: "Venmo", cashapp: "Cash App", applecash: "Apple Cash", cash: "Cash" };
 
-export default function PayoutPanel({ contestId, contestName, rows, payouts, info, isAdmin, userId, secondPct }: {
+export default function PayoutPanel({ contestId, contestName, rows, payouts, info, isAdmin, userId, secondPct, realNames = {} }: {
   contestId: number; contestName: string; rows: PayoutRow[]; payouts: Payout[]; info: PayoutInfo[];
-  isAdmin: boolean; userId: string; secondPct: number;
+  isAdmin: boolean; userId: string; secondPct: number; realNames?: Record<string, string>;
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +40,7 @@ export default function PayoutPanel({ contestId, contestName, rows, payouts, inf
             <li key={r.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span>
                 <span className="font-bold text-white">{r.display_name}</span>
+                {isAdmin && realNames[r.user_id] && <span className="ml-1 text-sm text-slate-400">({realNames[r.user_id]})</span>}
                 <span className="ml-2 text-sm text-slate-400">{ordinal(r.place)}</span>
                 <span className="ml-3 font-display text-xl font-bold tabular-nums text-amber-300">{money(r.amount)}</span>
               </span>

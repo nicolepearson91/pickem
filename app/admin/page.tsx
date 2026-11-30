@@ -11,6 +11,7 @@ import ResetLinkButton from "@/components/ResetLinkButton";
 import ResetPinButton from "@/components/ResetPinButton";
 import PlayerTools from "@/components/PlayerTools";
 import { looksAlike } from "@/lib/similar";
+import { fullName, realNameOf } from "@/lib/realname";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AppSettings, Contest, Payment, Profile } from "@/lib/types";
 
@@ -49,6 +50,7 @@ export default async function AdminPage() {
   // A name + PIN sign-up that broke halfway: it has a name but no way to sign in.
   const unfinished = new Set((authList?.users ?? [])
     .filter((u) => u.email?.endsWith("@players.pickem.invalid") && !pinName.has(u.id)).map((u) => u.id));
+  const realBy = new Map((authList?.users ?? []).map((u) => [u.id, fullName(realNameOf(u.user_metadata))]));
   const login = (id: string) => (pinName.has(id) ? "name + PIN" : unfinished.has(id) ? "unfinished sign-up, can't sign in" : "email");
   // Accounts whose names look like someone else's, probably the same person who joined twice.
   const alikeOf = new Map(players.map((p) => [p.id, players.filter((o) => o.id !== p.id && looksAlike(o.display_name, p.display_name))]));
@@ -85,6 +87,7 @@ export default async function AdminPage() {
                   <li key={`${p.contest_id}:${p.user_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                     <span>
                       <span className="font-semibold">{nameBy.get(p.user_id) ?? "Someone"}</span>
+                      {realBy.get(p.user_id) && <span className="text-slate-300"> ({realBy.get(p.user_id)})</span>}
                       <span className="text-slate-400"> says they sent {money(Number(c.entry_fee))} by {METHOD_LABEL[p.method]} · {c.name}</span>
                     </span>
                     <span className="flex gap-2">
@@ -181,6 +184,9 @@ export default async function AdminPage() {
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
               <span className="font-semibold">
                 {p.display_name}
+                {!p.is_admin && (realBy.get(p.id)
+                  ? <span className="ml-2 font-normal text-slate-300">({realBy.get(p.id)})</span>
+                  : <span className="ml-2 text-xs font-normal text-amber-400">no real name yet</span>)}
                 {p.is_admin && <span className="ml-2 text-xs text-emerald-600">admin</span>}
                 {!p.is_member && !p.is_admin && <span className="ml-2 text-xs text-amber-600">not in the pool</span>}
                 <span className="ml-2 text-xs font-normal text-slate-400">

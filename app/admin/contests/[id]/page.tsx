@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { deleteContest, recordPayment, removePayment, setContestStatus, setEntryFee, setLockAtFirstKickoff, setSplit, verifyPayment } from "../../actions";
 import { METHOD_LABEL, money } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fullName, realNameOf } from "@/lib/realname";
 import { headers } from "next/headers";
 import NewWeekTools from "@/components/NewWeekTools";
 import type { Contest, Payment, PayMethod, Profile } from "@/lib/types";
@@ -17,9 +18,11 @@ export default async function AdminContestPage({ params }: { params: Promise<{ i
     supabase.from("contests").select("*").eq("id", cid).maybeSingle<Contest>(),
     supabase.from("payments").select("*").eq("contest_id", cid),
     supabase.from("profiles").select("id, display_name, is_admin, is_member").order("display_name"),
-    // Counting picks per person; admins see all picks only after kickoff, so this is "picks visible so far".
-    supabase.from("picks").select("user_id").eq("contest_id", cid),
+    // Who has picked, including picks still hidden before kickoff (read with the server key).
+    createAdminClient().from("picks").select("user_id").eq("contest_id", cid),
   ]);
+  const { data: authList } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 });
+  const realBy = new Map((authList?.users ?? []).map((u) => [u.id, fullName(realNameOf(u.user_metadata))]));
   if (!contest) notFound();
   // Real totals for the delete warning (picks stay hidden from everyone until kickoff, even the admin).
   const { count: pickCount } = await createAdminClient().from("picks").select("user_id", { count: "exact", head: true }).eq("contest_id", cid);
@@ -109,7 +112,8 @@ export default async function AdminContestPage({ params }: { params: Promise<{ i
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span>
                     <span className="font-semibold">{p.display_name}</span>
-                    {!played.has(p.id) && <span className="ml-2 text-xs text-slate-400">no visible picks yet</span>}
+                    {realBy.get(p.id) && <span className="ml-1 text-slate-400">({realBy.get(p.id)})</span>}
+                    {!played.has(p.id) && <span className="ml-2 text-xs text-slate-400">no picks yet</span>}
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     {pay?.status === "verified" ? (

@@ -25,6 +25,8 @@ interface Props {
   settings: AppSettings;
   payouts: Payout[];
   payoutInfo: PayoutInfo[];
+  /** Admin only: real first + last names by user id. Empty for players. */
+  realNames?: Record<string, string>;
 }
 
 /** weekStarted: some game in this pick em has kicked off (matters when it locks at first kickoff). */
@@ -133,7 +135,7 @@ export default function ContestView(p: Props) {
 
       {winners.length > 0 && (
         <PayoutPanel contestId={contest.id} contestName={contest.name} rows={winners} payouts={p.payouts} info={p.payoutInfo}
-          isAdmin={p.me.is_admin} userId={userId} secondPct={secondPct} />
+          isAdmin={p.me.is_admin} userId={userId} secondPct={secondPct} realNames={p.realNames} />
       )}
 
       {fee > 0 && (

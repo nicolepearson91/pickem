@@ -11,6 +11,8 @@ export default function PinLogin({ next, inviteCode, onUseEmail }: {
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "join">(inviteCode ? "join" : "signin");
   const [name, setName] = useState("");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
   const [code, setCode] = useState(inviteCode ?? "");
@@ -40,7 +42,7 @@ export default function PinLogin({ next, inviteCode, onUseEmail }: {
     setSimilar(null);
     start(async () => {
       try {
-      const r = mode === "signin" ? await signInWithPin(name, pin) : await joinWithPin(name, pin, code, notThem);
+      const r = mode === "signin" ? await signInWithPin(name, pin) : await joinWithPin(name, pin, code, notThem, first, last);
       if (!r.ok) {
         const alike = (r as { similar?: string }).similar;
         if (alike) return setSimilar(alike);
@@ -56,6 +58,7 @@ export default function PinLogin({ next, inviteCode, onUseEmail }: {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "join" && (!first.trim() || !last.trim())) return setMsg("Please enter your first and last name.");
     if (mode === "join" && pin !== pin2) return setMsg("Those PINs don't match.");
     send(false);
   }
@@ -82,12 +85,29 @@ export default function PinLogin({ next, inviteCode, onUseEmail }: {
       )}
       {mode === "join" && (
         <p className="text-sm text-slate-400">
-          Pick the name everyone will see on the leaderboard, and a 4-digit PIN. You&apos;ll use both to sign in on any phone.
+          Pick a username everyone will see on the leaderboard, and a 4-digit PIN. You&apos;ll use both to sign in on any phone.
         </p>
       )}
       <form onSubmit={submit} className="space-y-3">
+        {mode === "join" && (
+          <div className="space-y-3 rounded-xl border border-slate-700 p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="label" htmlFor="first">First name</label>
+                <input id="first" className="input" required maxLength={40} autoComplete="given-name" autoCapitalize="words"
+                  value={first} onChange={(e) => setFirst(e.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="last">Last name</label>
+                <input id="last" className="input" required maxLength={40} autoComplete="family-name" autoCapitalize="words"
+                  value={last} onChange={(e) => setLast(e.target.value)} />
+              </div>
+            </div>
+            <p className="text-xs text-slate-400">Your real name is private. Only the pool admin sees it, for payments.</p>
+          </div>
+        )}
         <div>
-          <label className="label" htmlFor="pname">Your name</label>
+          <label className="label" htmlFor="pname">{mode === "join" ? "Username (shown on the leaderboard)" : "Your name"}</label>
           <input id="pname" className="input" required autoComplete="username" autoCapitalize="words" maxLength={24}
             placeholder="e.g. Big Mike" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
@@ -109,7 +129,7 @@ export default function PinLogin({ next, inviteCode, onUseEmail }: {
             </button>
           </div>
         )}
-        <button className="btn-primary w-full py-3 text-base" disabled={pending || pin.length !== 4 || !name.trim()}>
+        <button className="btn-primary w-full py-3 text-base" disabled={pending || pin.length !== 4 || !name.trim() || (mode === "join" && (!first.trim() || !last.trim()))}>
           {pending ? "One sec…" : mode === "signin" ? "Sign in" : "Join and start picking"}
         </button>
       </form>
