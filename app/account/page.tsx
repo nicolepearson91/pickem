@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { NameForm, PasswordForm, PayoutInfoForm, PinForm } from "@/components/AccountForms";
 import PushToggle from "@/components/PushToggle";
 import { pushReady } from "@/lib/push";
+import Link from "next/link";
+import { fullName, realNameOf } from "@/lib/realname";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,14 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-sm space-y-4">
       <NameForm name={profile.display_name} usesPin={!!login} />
+      <div className="card space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Real name</h2>
+          <Link href="/your-name?edit=1" className="btn-ghost">Change</Link>
+        </div>
+        <p className="text-sm text-white">{fullName(realNameOf(user.user_metadata)) ?? "Not given yet"}</p>
+        <p className="text-xs text-slate-400">Only the pool admin sees this.</p>
+      </div>
       <div className="card space-y-2">
         <h2 className="text-lg font-bold">Notifications</h2>
         <p className="text-sm text-slate-400">Get a notification when a new week&apos;s pick em is posted.</p>

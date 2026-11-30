@@ -23,6 +23,8 @@ function EmailLogin({ onUsePin }: { onUsePin: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(
     params.get("error") === "link"
@@ -64,7 +66,10 @@ function EmailLogin({ onUsePin }: { onUsePin: () => void }) {
           : await supabase.auth.signUp({
               email,
               password,
-              options: { data: { display_name: name.trim() }, emailRedirectTo: callback(next) },
+              options: {
+                data: { display_name: name.trim(), real_first_name: first.trim(), real_last_name: last.trim() },
+                emailRedirectTo: callback(next),
+              },
             });
       if (res.error) return setMsg(friendly(res.error.message));
       if (mode === "signup" && !res.data.session) {
@@ -103,8 +108,23 @@ function EmailLogin({ onUsePin }: { onUsePin: () => void }) {
         ) : (
           <form onSubmit={submit} className="space-y-3">
             {mode === "signup" && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="label" htmlFor="first">First name</label>
+                  <input id="first" className="input" required maxLength={40} autoComplete="given-name"
+                    value={first} onChange={(e) => setFirst(e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="last">Last name</label>
+                  <input id="last" className="input" required maxLength={40} autoComplete="family-name"
+                    value={last} onChange={(e) => setLast(e.target.value)} />
+                </div>
+                <p className="col-span-2 text-xs text-slate-400">Only the pool admin sees your real name, for payments.</p>
+              </div>
+            )}
+            {mode === "signup" && (
               <div>
-                <label className="label" htmlFor="name">Name on the leaderboard</label>
+                <label className="label" htmlFor="name">Username on the leaderboard</label>
                 <input id="name" className="input" required value={name} onChange={(e) => setName(e.target.value)} />
               </div>
             )}

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { looksAlike, sameName } from "@/lib/similar";
+import { checkRealName, realNameMeta } from "@/lib/realname";
 import { cleanName, LOCK_MINUTES, MAX_TRIES, nameKey, pinPassword, placeholderEmail, validName, validPin } from "@/lib/pin";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -51,10 +52,14 @@ export async function signInWithPin(name: string, pin: string): Promise<Result> 
   return { ok: true };
 }
 
-export async function joinWithPin(rawName: string, pin: string, code: string, notThem = false): Promise<JoinResult> {
+export async function joinWithPin(
+  rawName: string, pin: string, code: string, notThem = false, first = "", last = "",
+): Promise<JoinResult> {
   const name = cleanName(rawName);
   const key = nameKey(name);
-  if (!validName(name)) return { ok: false, error: "Use 2 to 24 letters, numbers or spaces for your name." };
+  const real = checkRealName(first, last);
+  if (!real.ok) return { ok: false, error: real.error };
+  if (!validName(name)) return { ok: false, error: "Use 2 to 24 letters, numbers or spaces for your username." };
   if (!validPin(pin)) return { ok: false, error: "Your PIN must be exactly 4 digits." };
   const db = createAdminClient();
 
@@ -89,7 +94,7 @@ export async function joinWithPin(rawName: string, pin: string, code: string, no
     email: placeholderEmail(),
     password: pinPassword(uid, pin),
     email_confirm: true,
-    user_metadata: { display_name: name, pin_login: true },
+    user_metadata: { display_name: name, pin_login: true, ...realNameMeta(real.name) },
   });
   if (cErr) return { ok: false, error: `Couldn't create your account: ${cErr.message}. Try again in a moment.` };
 
