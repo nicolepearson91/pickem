@@ -25,7 +25,8 @@ export default function ChatRoom({ messages, me, isAdmin }: { messages: ChatMess
   const [pending, start] = useTransition();
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const [mounted, setMounted] = useState(false);
-  const bottom = useRef<HTMLDivElement>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const list = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => setMounted(true), []);
@@ -59,7 +60,7 @@ export default function ChatRoom({ messages, me, isAdmin }: { messages: ChatMess
   }, [router]);
 
   const lastId = messages.at(-1)?.id;
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [lastId]);
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [lastId, mounted]);
 
   const send = () => {
     const body = text.trim();
@@ -72,6 +73,7 @@ export default function ChatRoom({ messages, me, isAdmin }: { messages: ChatMess
   };
 
   const remove = (id: number) => {
+    setPicked(null);
     setHidden((h) => new Set(h).add(id));
     start(async () => {
       const r = await deleteMessage(id);
@@ -84,7 +86,7 @@ export default function ChatRoom({ messages, me, isAdmin }: { messages: ChatMess
 
   return (
     <div className="card flex flex-col p-0">
-      <div className="max-h-[calc(100dvh-20rem)] min-h-[16rem] space-y-3 overflow-y-auto p-4">
+      <div ref={list} className="max-h-[calc(100dvh-20rem)] min-h-[16rem] space-y-3 overflow-y-auto p-4">
         {shown.length === 0 && <p className="py-10 text-center text-slate-500">No messages yet. Say something! 🏈</p>}
         {shown.map((m, i) => {
           const mine = m.user_id === me;
@@ -96,21 +98,20 @@ export default function ChatRoom({ messages, me, isAdmin }: { messages: ChatMess
                   {mine ? "You" : m.name}
                 </div>
               )}
-              <div className={`flex max-w-[85%] items-end gap-1.5 ${mine ? "flex-row-reverse" : ""}`}>
-                <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-snug ${
-                  mine ? "rounded-br-md bg-emerald-400 text-slate-950" : "rounded-bl-md bg-slate-800 text-slate-100"}`}>
-                  {m.body}
-                </div>
-                {(mine || isAdmin) && (
-                  <button type="button" onClick={() => remove(m.id)} aria-label="Delete message"
-                    className="shrink-0 rounded-full px-1.5 text-xs text-slate-600 hover:text-red-400">✕</button>
-                )}
-              </div>
+              <button type="button" disabled={!(mine || isAdmin)} onClick={() => setPicked(picked === m.id ? null : m.id)}
+                className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-left text-[15px] leading-snug disabled:cursor-default ${
+                  mine ? "rounded-br-md bg-emerald-400 text-slate-950" : "rounded-bl-md bg-slate-800 text-slate-100"} ${picked === m.id ? "ring-2 ring-red-400" : ""}`}>
+                {m.body}
+              </button>
+              {picked === m.id && (
+                <button type="button" onClick={() => remove(m.id)} className="mt-1 text-xs font-semibold text-red-400 hover:text-red-300">
+                  Delete message
+                </button>
+              )}
               <div className="mt-0.5 text-[11px] text-slate-600" suppressHydrationWarning>{mounted ? when(m.created_at) : ""}</div>
             </div>
           );
         })}
-        <div ref={bottom} />
       </div>
       <form className="flex items-end gap-2 border-t border-slate-800 p-3"
         onSubmit={(e) => { e.preventDefault(); send(); }}>

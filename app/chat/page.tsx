@@ -18,7 +18,7 @@ export default async function ChatPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
         <h1 className="text-3xl font-black">Chat</h1>
-        <p className="text-slate-500">Talk trash with everyone in the pool.</p>
+        <p className="text-slate-500">Talk trash with everyone in the pool.{profile.is_admin ? " Tap any message to delete it." : " Tap your own message to delete it."}</p>
       </div>
       {error ? (
         <div className="card text-slate-400">
