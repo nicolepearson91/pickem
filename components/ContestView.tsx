@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { saveTiebreaker } from "@/app/contests/actions";
 import { contestStandings, ordinal, type StandingRow } from "@/lib/scoring";
 import type { AppSettings, Contest, Game, Payment, Payout, PayoutInfo, Pick, Profile, Side, Tiebreaker } from "@/lib/types";
 import LocalTime from "./LocalTime";
@@ -257,9 +258,14 @@ function TiebreakerBox({ contest, userId, locked, atFirstKickoff, game, value }:
     e.preventDefault();
     const n = Number(v);
     if (!Number.isInteger(n) || n < 0) return setMsg("Enter a whole number.");
-    const { error } = await createClient().from("tiebreakers")
-      .upsert({ user_id: userId, contest_id: contest.id, total_points: n }, { onConflict: "user_id,contest_id" });
-    setMsg(error ? `Couldn't save. The tiebreaker locks at ${atFirstKickoff ? "the first kickoff" : "its game's kickoff"}.` : "Saved ✓");
+    setMsg("Saving…");
+    try {
+      const r = await saveTiebreaker(contest.id, n);
+      setMsg(r.ok ? "Saved ✓" : r.error === "The tiebreaker is locked."
+        ? `Couldn't save. The tiebreaker locks at ${atFirstKickoff ? "the first kickoff" : "its game's kickoff"}.` : r.error);
+    } catch {
+      setMsg("Couldn't save. Check your connection and try again.");
+    }
   }
   return (
     <form onSubmit={save} className="card flex flex-wrap items-end gap-3">
