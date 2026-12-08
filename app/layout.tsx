@@ -50,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <div className="hidden items-center gap-1 sm:flex">
                 <NavLink href="/">This week</NavLink>
                 <NavLink href="/standings">Season</NavLink>
+                <NavLink href="/chat">Chat</NavLink>
                 {profile.is_admin && <NavLink href="/admin" not="/admin/picks">Admin</NavLink>}
                 {profile.is_admin && <NavLink href="/admin/picks">All picks</NavLink>}
               </div>
@@ -62,9 +63,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             )}
           </nav>
           {member && (
-            <div className="flex gap-1 border-t border-slate-800/60 px-3 py-1.5 sm:hidden">
+            <div className="flex gap-1 overflow-x-auto whitespace-nowrap border-t border-slate-800/60 px-3 py-1.5 sm:hidden">
               <NavLink href="/">This week</NavLink>
               <NavLink href="/standings">Season</NavLink>
+                <NavLink href="/chat">Chat</NavLink>
               {profile.is_admin && <NavLink href="/admin" not="/admin/picks">Admin</NavLink>}
                 {profile.is_admin && <NavLink href="/admin/picks">All picks</NavLink>}
             </div>
