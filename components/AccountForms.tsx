@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { changePassword, changePin, rename, savePayoutInfo } from "@/app/account/actions";
+import type { PayMethod } from "@/lib/types";
 
 function Status({ msg }: { msg: { ok: boolean; text: string } | null }) {
   if (!msg) return null;
@@ -103,26 +104,49 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   );
 }
 
-export function PayoutInfoForm({ venmo, cashapp }: { venmo: string; cashapp: string }) {
+const PAY_CHOICES: { key: PayMethod; label: string; icon: string }[] = [
+  { key: "venmo", label: "Venmo", icon: "💙" },
+  { key: "cashapp", label: "Cash App", icon: "💚" },
+  { key: "applecash", label: "Apple Pay", icon: "🍎" },
+  { key: "cash", label: "Cash", icon: "💵" },
+];
+
+export function PayoutInfoForm({ venmo, cashapp, applecash, method: initial }: {
+  venmo: string; cashapp: string; applecash: string; method: PayMethod | null;
+}) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const [method, setMethod] = useState<PayMethod | null>(initial);
+  // Every field stays in the form (hidden when not chosen) so switching doesn't erase what was saved.
+  const field = (key: PayMethod, id: string, label: string, placeholder: string, value: string, type = "text") => (
+    <div className={method === key ? "" : "hidden"}>
+      <label className="label" htmlFor={id}>{label}</label>
+      <input id={id} name={id} type={type} className="input" placeholder={placeholder} defaultValue={value} maxLength={60} />
+    </div>
+  );
   return (
     <form className="card space-y-3" action={(fd) => start(async () => {
       const r = await savePayoutInfo(fd);
       setMsg(r.ok ? { ok: true, text: "Saved." } : { ok: false, text: r.error });
     })}>
-      <h2 className="text-lg font-bold">Where to send your winnings</h2>
-      <p className="text-sm text-slate-400">Optional. Only you and the pool admin can see these.</p>
-      <div>
-        <label className="label" htmlFor="venmo">Venmo username</label>
-        <input id="venmo" name="venmo" className="input" placeholder="@your-name" defaultValue={venmo} maxLength={40} />
+      <h2 className="text-lg font-bold">How do you want to get paid if you win?</h2>
+      <p className="text-sm text-slate-400">Only you and the pool admin can see this.</p>
+      <div role="radiogroup" aria-label="How you want to get paid" className="grid grid-cols-2 gap-2">
+        {PAY_CHOICES.map((c) => (
+          <label key={c.key} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 font-semibold transition ${
+            method === c.key ? "border-emerald-400 bg-emerald-950 text-emerald-300" : "border-slate-700 bg-slate-900 text-slate-200"}`}>
+            <input type="radio" name="method" value={c.key} className="sr-only" checked={method === c.key}
+              onChange={() => { setMethod(c.key); setMsg(null); }} />
+            <span aria-hidden>{c.icon}</span>{c.label}
+          </label>
+        ))}
       </div>
-      <div>
-        <label className="label" htmlFor="cashapp">Cash App $cashtag</label>
-        <input id="cashapp" name="cashapp" className="input" placeholder="$YourTag" defaultValue={cashapp} maxLength={40} />
-      </div>
+      {field("venmo", "venmo", "Your Venmo username", "@your-name", venmo)}
+      {field("cashapp", "cashapp", "Your Cash App $cashtag", "$YourTag", cashapp)}
+      {field("applecash", "applecash", "Phone number or email for Apple Pay", "(555) 123-4567", applecash)}
+      {method === "cash" && <p className="text-sm text-slate-400">The pool admin will hand you cash.</p>}
       <Status msg={msg} />
-      <button className="btn-primary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      <button className="btn-primary" disabled={pending || !method}>{pending ? "Saving…" : "Save"}</button>
     </form>
   );
 }

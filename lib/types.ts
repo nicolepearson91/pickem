@@ -40,6 +40,9 @@ export interface PayoutInfo {
   user_id: string;
   venmo_handle: string | null;
   cashapp_tag: string | null;
+  /** From the player's sign-in record (user_metadata), not the payout_info table. */
+  preferred_method?: PayMethod | null;
+  applecash_contact?: string | null;
 }
 
 export interface Game {

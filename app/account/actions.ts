@@ -5,6 +5,7 @@ import { createClient as plain } from "@supabase/supabase-js";
 import { requireMember } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pinPassword, validPin } from "@/lib/pin";
+import { parsePayoutForm, payoutMeta } from "@/lib/payoutChoice";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -60,10 +61,17 @@ export async function changePin(current: string, next: string): Promise<Result> 
 
 export async function savePayoutInfo(formData: FormData): Promise<Result> {
   const { supabase, user } = await requireMember();
-  const clean = (k: string) => String(formData.get(k) || "").trim().replace(/^[@$]/, "").slice(0, 40) || null;
+  const parsed = parsePayoutForm((k) => formData.get(k));
+  if (!parsed.ok) return parsed;
+  const v = parsed.value;
   const { error } = await supabase.from("payout_info").upsert({
-    user_id: user.id, venmo_handle: clean("venmo"), cashapp_tag: clean("cashapp"), updated_at: new Date().toISOString(),
+    user_id: user.id, venmo_handle: v.venmo_handle, cashapp_tag: v.cashapp_tag, updated_at: new Date().toISOString(),
   });
   if (error) return { ok: false, error: /payout_info/.test(error.message) ? "This isn't switched on yet. The pool admin needs to finish setup." : error.message };
+  const { error: metaErr } = await createAdminClient().auth.admin.updateUserById(user.id, {
+    user_metadata: { ...user.user_metadata, ...payoutMeta(v) },
+  });
+  if (metaErr) return { ok: false, error: metaErr.message };
+  revalidatePath("/account");
   return { ok: true };
 }

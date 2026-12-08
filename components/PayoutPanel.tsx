@@ -6,8 +6,10 @@ import { cashAppLink, money, venmoLink } from "@/lib/payments";
 import { ordinal } from "@/lib/scoring";
 import type { PayoutRow } from "@/lib/payouts";
 import type { Payout, PayoutInfo } from "@/lib/types";
+import { payoutChoice } from "@/lib/payoutChoice";
 
-const METHOD: Record<string, string> = { venmo: "Venmo", cashapp: "Cash App", applecash: "Apple Cash", cash: "Cash" };
+const METHOD: Record<string, string> = { venmo: "Venmo", cashapp: "Cash App", applecash: "Apple Pay", cash: "Cash" };
+const ICON: Record<string, string> = { venmo: "💙", cashapp: "💚", applecash: "🍎", cash: "💵" };
 
 export default function PayoutPanel({ contestId, contestName, rows, payouts, info, isAdmin, userId, secondPct, realNames = {} }: {
   contestId: number; contestName: string; rows: PayoutRow[]; payouts: Payout[]; info: PayoutInfo[];
@@ -35,6 +37,7 @@ export default function PayoutPanel({ contestId, contestName, rows, payouts, inf
         {rows.map((r) => {
           const paid = paidBy.get(r.user_id);
           const i = infoBy.get(r.user_id);
+          const choice = payoutChoice(i);
           const note = `${contestName} winnings`;
           return (
             <li key={r.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -44,7 +47,7 @@ export default function PayoutPanel({ contestId, contestName, rows, payouts, inf
                 <span className="ml-2 text-sm text-slate-400">{ordinal(r.place)}</span>
                 <span className="ml-3 font-display text-xl font-bold tabular-nums text-amber-300">{money(r.amount)}</span>
               </span>
-              <span className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="order-2 flex flex-wrap items-center gap-2 text-sm">
                 {paid ? (
                   <>
                     <span className="font-semibold text-emerald-400">✓ Paid out{paid.method ? ` · ${METHOD[paid.method] ?? paid.method}` : ""}</span>
@@ -52,11 +55,11 @@ export default function PayoutPanel({ contestId, contestName, rows, payouts, inf
                   </>
                 ) : isAdmin ? (
                   <>
-                    {i?.venmo_handle && <a className="btn-ghost" href={venmoLink(i.venmo_handle, r.amount, note)} target="_blank" rel="noreferrer">Pay with Venmo</a>}
-                    {i?.cashapp_tag && <a className="btn-ghost" href={cashAppLink(i.cashapp_tag, r.amount)} target="_blank" rel="noreferrer">Pay with Cash App</a>}
-                    {!i?.venmo_handle && !i?.cashapp_tag && <span className="text-xs text-slate-400">No Venmo or Cash App saved yet</span>}
+                    {choice?.method === "venmo" && i?.venmo_handle && <a className="btn-ghost" href={venmoLink(i.venmo_handle, r.amount, note)} target="_blank" rel="noreferrer">Pay with Venmo</a>}
+                    {choice?.method === "cashapp" && i?.cashapp_tag && <a className="btn-ghost" href={cashAppLink(i.cashapp_tag, r.amount)} target="_blank" rel="noreferrer">Pay with Cash App</a>}
+                    {choice?.method === "applecash" && choice.detail && <a className="btn-ghost" href={`sms:${choice.detail.replace(/[^\d+@.\w-]/g, "")}`}>Open Messages</a>}
                     <select aria-label={`How you paid ${r.display_name}`} className="input w-auto py-1.5 text-sm" id={`m-${r.user_id}`}
-                      defaultValue={i?.venmo_handle ? "venmo" : i?.cashapp_tag ? "cashapp" : "cash"}>
+                      defaultValue={choice?.method ?? "cash"}>
                       {Object.entries(METHOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                     <button className="btn-primary" disabled={pending}
@@ -66,14 +69,24 @@ export default function PayoutPanel({ contestId, contestName, rows, payouts, inf
                   <span className="text-amber-300">Not paid out yet</span>
                 )}
               </span>
+              {!paid && (isAdmin || r.user_id === userId) && (
+                <p className="order-1 w-full text-sm text-slate-300">
+                  {choice ? (
+                    <>{isAdmin ? "Wants" : "You'll get paid by"} {ICON[choice.method]} <span className="font-semibold text-white">{METHOD[choice.method]}</span>
+                      {choice.detail && <span className="ml-1 select-all font-mono text-emerald-300">{choice.detail}</span>}
+                      {!choice.chosen && isAdmin && <span className="ml-1 text-xs text-slate-500">(from what they saved)</span>}
+                      {!isAdmin && <a href="/account" className="ml-2 text-xs underline">Change</a>}</>
+                  ) : isAdmin ? <span className="text-slate-400">Hasn&apos;t said how they want to be paid yet</span> : null}
+                </p>
+              )}
             </li>
           );
         })}
       </ul>
       {error && <p className="text-sm text-amber-300">{error}</p>}
-      {iWon && !paidBy.has(userId) && !myInfo?.venmo_handle && !myInfo?.cashapp_tag && (
+      {iWon && !paidBy.has(userId) && !payoutChoice(myInfo) && (
         <p className="rounded-lg bg-amber-950 p-3 text-sm text-amber-200">
-          You won! Add your Venmo or Cash App on your <a href="/account" className="font-semibold underline">Account page</a> so you can get paid.
+          You won! Choose how you want to get paid (Venmo, Cash App, Apple Pay, or cash) on your <a href="/account" className="font-semibold underline">Account page</a> so you can get paid.
         </p>
       )}
     </section>
