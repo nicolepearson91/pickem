@@ -5,6 +5,7 @@ import { createClient as plain } from "@supabase/supabase-js";
 import { requireMember } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pinPassword, validPin } from "@/lib/pin";
+import { parsePayoutForm } from "@/lib/payoutChoice";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -60,10 +61,17 @@ export async function changePin(current: string, next: string): Promise<Result> 
 
 export async function savePayoutInfo(formData: FormData): Promise<Result> {
   const { supabase, user } = await requireMember();
-  const clean = (k: string) => String(formData.get(k) || "").trim().replace(/^[@$]/, "").slice(0, 40) || null;
-  const { error } = await supabase.from("payout_info").upsert({
-    user_id: user.id, venmo_handle: clean("venmo"), cashapp_tag: clean("cashapp"), updated_at: new Date().toISOString(),
-  });
+  const parsed = parsePayoutForm((k) => formData.get(k));
+  if (!parsed.ok) return parsed;
+  const v = parsed.value;
+  const base = { user_id: user.id, venmo_handle: v.venmo_handle, cashapp_tag: v.cashapp_tag, updated_at: new Date().toISOString() };
+  let { error } = await supabase.from("payout_info").upsert({ ...base, preferred_method: v.preferred_method, applecash_contact: v.applecash_contact });
+  // Before the payout-choice SQL is run those two columns don't exist yet: still save Venmo / Cash App.
+  if (error && /preferred_method|applecash_contact/.test(error.message)) {
+    ({ error } = await supabase.from("payout_info").upsert(base));
+    if (!error) return { ok: false, error: "Saved your Venmo and Cash App. Picking a favorite way isn't switched on yet; the pool admin needs to finish setup." };
+  }
   if (error) return { ok: false, error: /payout_info/.test(error.message) ? "This isn't switched on yet. The pool admin needs to finish setup." : error.message };
+  revalidatePath("/account");
   return { ok: true };
 }

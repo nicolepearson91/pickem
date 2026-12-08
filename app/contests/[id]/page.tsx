@@ -24,7 +24,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
     supabase.rpc("contest_players", { cid }),
     // These two tables come from the payouts SQL; if it hasn't been run yet they just come back empty.
     supabase.from("payouts").select("*").eq("contest_id", cid),
-    supabase.from("payout_info").select("user_id, venmo_handle, cashapp_tag"),
+    supabase.from("payout_info").select("*"),
   ]);
   if (!contest.data) notFound();
   // Real names are for the admin only (shown on the winnings list for paying out).
