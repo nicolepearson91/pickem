@@ -3,6 +3,7 @@ import { requireMember } from "@/lib/auth";
 import ContestView from "@/components/ContestView";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fullName, realNameOf } from "@/lib/realname";
+import { withPayoutMeta } from "@/lib/payoutChoice";
 import type { AppSettings, Contest, Game, Payment, Payout, PayoutInfo, Pick, Profile, Tiebreaker } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -29,10 +30,15 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
   if (!contest.data) notFound();
   // Real names are for the admin only (shown on the winnings list for paying out).
   let realNames: Record<string, string> = {};
+  // How winners want to be paid: their choice is in their sign-in record. The admin sees everyone's; a player only their own.
+  const savedBy = new Map(((payoutInfo.data ?? []) as PayoutInfo[]).map((i) => [i.user_id, i]));
+  let payoutChoices: PayoutInfo[] = [withPayoutMeta(user.id, savedBy.get(user.id), user.user_metadata)];
   if (profile.is_admin) {
     const { data: authList } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 });
-    realNames = Object.fromEntries((authList?.users ?? [])
+    const users = authList?.users ?? [];
+    realNames = Object.fromEntries(users
       .map((u) => [u.id, fullName(realNameOf(u.user_metadata))] as const).filter((e): e is [string, string] => !!e[1]));
+    payoutChoices = users.map((u) => withPayoutMeta(u.id, savedBy.get(u.id), u.user_metadata));
   }
 
   return (
@@ -47,7 +53,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
       people={(people.data ?? []) as Profile[]}
       playerIds={(players.data ?? []) as string[]}
       payouts={(payouts.data ?? []) as Payout[]}
-      payoutInfo={(payoutInfo.data ?? []) as PayoutInfo[]}
+      payoutInfo={payoutChoices}
       realNames={realNames}
       settings={settings.data ?? { venmo_handle: null, cashapp_tag: null, apple_cash_contact: null }}
     />

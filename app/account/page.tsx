@@ -4,7 +4,7 @@ import { NameForm, PasswordForm, PayoutInfoForm, PinForm } from "@/components/Ac
 import PushToggle from "@/components/PushToggle";
 import { pushReady } from "@/lib/push";
 import Link from "next/link";
-import { payoutChoice } from "@/lib/payoutChoice";
+import { payoutChoice, withPayoutMeta } from "@/lib/payoutChoice";
 import type { PayoutInfo } from "@/lib/types";
 import { fullName, realNameOf } from "@/lib/realname";
 
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage() {
   const { supabase, user, profile } = await requireMember();
   const { data: payout } = await supabase.from("payout_info").select("*").eq("user_id", user.id).maybeSingle<PayoutInfo>();
+  const mine = withPayoutMeta(user.id, payout, user.user_metadata);
   const { data: login } = await createAdminClient().from("pin_logins").select("name_key").eq("user_id", user.id).maybeSingle();
   const providers = (user.app_metadata?.providers as string[] | undefined) ?? [];
   const hasPassword = providers.includes("email");
@@ -33,7 +34,7 @@ export default async function AccountPage() {
         <PushToggle ready={await pushReady()} forAdmin={profile.is_admin} />
       </div>
       <PayoutInfoForm venmo={payout?.venmo_handle ? "@" + payout.venmo_handle : ""} cashapp={payout?.cashapp_tag ? "$" + payout.cashapp_tag : ""}
-        applecash={payout?.applecash_contact ?? ""} method={payoutChoice(payout ?? undefined)?.method ?? null} />
+        applecash={mine.applecash_contact ?? ""} method={payoutChoice(mine)?.method ?? null} />
       {login ? <PinForm /> : <PasswordForm hasPassword={hasPassword} />}
       {!login && user.email && <p className="text-center text-xs text-slate-500">Signed in as {user.email}</p>}
     </div>

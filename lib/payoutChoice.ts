@@ -41,3 +41,24 @@ export function payoutChoice(info: PayoutInfo | undefined): { method: PayMethod;
   if (info.cashapp_tag) return { method: "cashapp", detail: detailFor("cashapp"), chosen: false };
   return null;
 }
+
+/**
+ * The chosen way and the Apple Pay contact live in the player's sign-in record (user_metadata),
+ * so no database change is needed. Only the player and the admin (server-side) can read it.
+ */
+export function payoutMeta(v: Pick<PayoutForm, "preferred_method" | "applecash_contact">) {
+  return { payout_method: v.preferred_method, payout_applecash: v.applecash_contact };
+}
+
+/** Adds the choice from a player's user_metadata to their saved Venmo / Cash App. */
+export function withPayoutMeta(userId: string, info: PayoutInfo | undefined | null, meta: Record<string, unknown> | undefined): PayoutInfo {
+  const m = String(meta?.payout_method ?? "");
+  const contact = meta?.payout_applecash;
+  return {
+    user_id: userId,
+    venmo_handle: info?.venmo_handle ?? null,
+    cashapp_tag: info?.cashapp_tag ?? null,
+    preferred_method: (PAYOUT_METHODS as string[]).includes(m) ? (m as PayMethod) : null,
+    applecash_contact: typeof contact === "string" && contact ? contact : null,
+  };
+}
