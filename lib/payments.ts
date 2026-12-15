@@ -30,3 +30,16 @@ export function potTotals(payments: { status: string }[], fee: number) {
   const pending = payments.filter((p) => p.status !== "verified").length;
   return { paid, pending, pot: paid * Number(fee), pendingAmount: pending * Number(fee) };
 }
+
+/** A payment time the way Nicole reads it, e.g. "Dec 14, 7:42 PM" (Central time). */
+export function payTime(iso: string) {
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago",
+  });
+}
+
+/** True when the player tapped "I paid" themselves, not when the admin marked them paid in person. */
+export function playerTapped(p: { submitted_at: string; verified_at: string | null }) {
+  if (!p.verified_at) return true;
+  return Math.abs(Date.parse(p.verified_at) - Date.parse(p.submitted_at)) > 5000;
+}

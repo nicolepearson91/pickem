@@ -5,7 +5,7 @@ import { newInviteCode, removePayment, saveSettings, setMember, setPlayersCanInv
 import InviteFriendsButton from "@/components/InviteFriendsButton";
 import PushToggle from "@/components/PushToggle";
 import { inviteLink } from "@/lib/invite";
-import { METHOD_LABEL, money } from "@/lib/payments";
+import { METHOD_LABEL, money, payTime } from "@/lib/payments";
 import CopyButton from "@/components/CopyButton";
 import ResetLinkButton from "@/components/ResetLinkButton";
 import ResetPinButton from "@/components/ResetPinButton";
@@ -89,6 +89,7 @@ export default async function AdminPage() {
                       <span className="font-semibold">{nameBy.get(p.user_id) ?? "Someone"}</span>
                       {realBy.get(p.user_id) && <span className="text-slate-300"> ({realBy.get(p.user_id)})</span>}
                       <span className="text-slate-400"> says they sent {money(Number(c.entry_fee))} by {METHOD_LABEL[p.method]} · {c.name}</span>
+                      <span className="block text-xs text-slate-500">Tapped &quot;I paid&quot; {payTime(p.submitted_at)}</span>
                     </span>
                     <span className="flex gap-2">
                       <form action={verifyPayment.bind(null, p.contest_id, p.user_id, true)}><button className="btn-primary">Confirm received</button></form>
