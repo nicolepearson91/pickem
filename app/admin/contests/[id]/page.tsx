@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { deleteContest, recordPayment, removePayment, setContestStatus, setEntryFee, setLockAtFirstKickoff, setSplit, verifyPayment } from "../../actions";
-import { METHOD_LABEL, money } from "@/lib/payments";
+import { METHOD_LABEL, money, payTime, playerTapped } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fullName, realNameOf } from "@/lib/realname";
 import { headers } from "next/headers";
@@ -114,6 +114,12 @@ export default async function AdminContestPage({ params }: { params: Promise<{ i
                     <span className="font-semibold">{p.display_name}</span>
                     {realBy.get(p.id) && <span className="ml-1 text-slate-400">({realBy.get(p.id)})</span>}
                     {!played.has(p.id) && <span className="ml-2 text-xs text-slate-400">no picks yet</span>}
+                    {pay && (
+                      <span className="block text-xs text-slate-500">
+                        {playerTapped(pay) ? <>Tapped &quot;I paid&quot; {payTime(pay.submitted_at)}</> : <>You marked paid {payTime(pay.submitted_at)}</>}
+                        {pay.status === "verified" && playerTapped(pay) && pay.verified_at && <> · you confirmed {payTime(pay.verified_at)}</>}
+                      </span>
+                    )}
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     {pay?.status === "verified" ? (
