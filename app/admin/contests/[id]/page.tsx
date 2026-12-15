@@ -5,6 +5,9 @@ import { deleteContest, recordPayment, removePayment, setContestStatus, setEntry
 import { METHOD_LABEL, money, payTime, playerTapped } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fullName, realNameOf } from "@/lib/realname";
+import { combineHandles, handleLabels, payHandlesOf } from "@/lib/payHandles";
+import { withPayoutMeta } from "@/lib/payoutChoice";
+import type { PayoutInfo } from "@/lib/types";
 import { headers } from "next/headers";
 import NewWeekTools from "@/components/NewWeekTools";
 import type { Contest, Payment, PayMethod, Profile } from "@/lib/types";
@@ -21,8 +24,14 @@ export default async function AdminContestPage({ params }: { params: Promise<{ i
     // Who has picked, including picks still hidden before kickoff (read with the server key).
     createAdminClient().from("picks").select("user_id").eq("contest_id", cid),
   ]);
-  const { data: authList } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 });
+  const [{ data: authList }, { data: payoutRows }] = await Promise.all([
+    createAdminClient().auth.admin.listUsers({ perPage: 1000 }),
+    createAdminClient().from("payout_info").select("*"),
+  ]);
   const realBy = new Map((authList?.users ?? []).map((u) => [u.id, fullName(realNameOf(u.user_metadata))]));
+  const savedBy = new Map(((payoutRows ?? []) as PayoutInfo[]).map((r) => [r.user_id, r]));
+  const handlesBy = new Map((authList?.users ?? []).map((u) =>
+    [u.id, handleLabels(combineHandles(payHandlesOf(u.app_metadata), withPayoutMeta(u.id, savedBy.get(u.id), u.user_metadata)))]));
   if (!contest) notFound();
   // Real totals for the delete warning (picks stay hidden from everyone until kickoff, even the admin).
   const { count: pickCount } = await createAdminClient().from("picks").select("user_id", { count: "exact", head: true }).eq("contest_id", cid);
@@ -114,6 +123,9 @@ export default async function AdminContestPage({ params }: { params: Promise<{ i
                     <span className="font-semibold">{p.display_name}</span>
                     {realBy.get(p.id) && <span className="ml-1 text-slate-400">({realBy.get(p.id)})</span>}
                     {!played.has(p.id) && <span className="ml-2 text-xs text-slate-400">no picks yet</span>}
+                    {(handlesBy.get(p.id) ?? []).length > 0 && (
+                      <span className="block text-xs text-sky-300">Pays from {handlesBy.get(p.id)!.join(" · ")}</span>
+                    )}
                     {pay && (
                       <span className="block text-xs text-slate-500">
                         {playerTapped(pay) ? <>Tapped &quot;I paid&quot; {payTime(pay.submitted_at)}</> : <>You marked paid {payTime(pay.submitted_at)}</>}

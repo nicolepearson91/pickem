@@ -267,6 +267,14 @@ export async function mergePlayer(dupId: string, mainId: string): Promise<Outcom
 
   if (dup.is_member && !main.is_member) await db.from("profiles").update({ is_member: true }).eq("id", main.id);
 
+  // Keep the pay names the admin typed in for the old account, where the main one has none.
+  const [{ data: dupAuth }, { data: mainAuth }] = await Promise.all([db.auth.admin.getUserById(dup.id), db.auth.admin.getUserById(main.id)]);
+  const { hasHandles, payHandlesOf } = await import("@/lib/payHandles");
+  const dupHandles = payHandlesOf(dupAuth?.user?.app_metadata);
+  if (mainAuth?.user && hasHandles(dupHandles) && !hasHandles(payHandlesOf(mainAuth.user.app_metadata))) {
+    await db.auth.admin.updateUserById(main.id, { app_metadata: { ...mainAuth.user.app_metadata, pay_handles: dupHandles } });
+  }
+
   if (problems.length) {
     return { ok: false, error: `Stopped before removing "${dup.display_name}", nothing was lost. ${problems.join("; ")}` };
   }
@@ -313,4 +321,20 @@ export async function setLockAtFirstKickoff(id: number, on: boolean) {
   await supabase.from("contests").update({ lock_at_first_kickoff: on }).eq("id", id);
   revalidatePath(`/admin/contests/${id}`);
   revalidatePath(`/contests/${id}`);
+}
+
+/** Saves the Venmo / Cash App / Apple Pay names a player pays from, so the admin can tell who sent what. */
+export async function savePayHandles(userId: string, formData: FormData): Promise<Outcome> {
+  await requireAdmin();
+  const { cleanPayHandles } = await import("@/lib/payHandles");
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const db = createAdminClient();
+  const { data, error: getErr } = await db.auth.admin.getUserById(userId);
+  if (getErr || !data.user) return { ok: false, error: "Couldn't find that player. Reload the page." };
+  const pay_handles = cleanPayHandles((k) => formData.get(k));
+  const { error } = await db.auth.admin.updateUserById(userId, { app_metadata: { ...data.user.app_metadata, pay_handles } });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/admin");
+  revalidatePath("/admin/contests/[id]", "page");
+  return { ok: true, message: "Saved." };
 }
