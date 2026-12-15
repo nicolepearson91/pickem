@@ -195,7 +195,7 @@ export async function setPaidOut(contestId: number, userId: string, amount: numb
       { onConflict: "contest_id,user_id" })
     : await supabase.from("payouts").delete().eq("contest_id", contestId).eq("user_id", userId);
   revalidatePath(`/contests/${contestId}`);
-  return error ? { error: /payouts/.test(error.message) ? "Run the payouts setup SQL in Supabase first." : error.message } : {};
+  return error ? { error: /payouts/.test(error.message) && /does not exist|schema cache/i.test(error.message) ? "Run the payouts setup SQL in Supabase first." : error.message } : {};
 }
 
 type Outcome = { ok: true; message: string } | { ok: false; error: string };

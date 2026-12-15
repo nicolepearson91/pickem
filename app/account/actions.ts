@@ -67,7 +67,7 @@ export async function savePayoutInfo(formData: FormData): Promise<Result> {
   const { error } = await supabase.from("payout_info").upsert({
     user_id: user.id, venmo_handle: v.venmo_handle, cashapp_tag: v.cashapp_tag, updated_at: new Date().toISOString(),
   });
-  if (error) return { ok: false, error: /payout_info/.test(error.message) ? "This isn't switched on yet. The pool admin needs to finish setup." : error.message };
+  if (error) return { ok: false, error: /payout_info/.test(error.message) && /does not exist|schema cache/i.test(error.message) ? "This isn't switched on yet. The pool admin needs to finish setup." : error.message };
   const { error: metaErr } = await createAdminClient().auth.admin.updateUserById(user.id, {
     user_metadata: { ...user.user_metadata, ...payoutMeta(v) },
   });
