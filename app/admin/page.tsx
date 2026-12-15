@@ -13,12 +13,17 @@ import PlayerTools from "@/components/PlayerTools";
 import { looksAlike } from "@/lib/similar";
 import { fullName, realNameOf } from "@/lib/realname";
 import { createAdminClient } from "@/lib/supabase/admin";
+import PayHandlesEditor from "@/components/PayHandlesEditor";
+import { combineHandles, handleLabels, matchesSearch, payHandlesOf, type KnownHandles } from "@/lib/payHandles";
+import { withPayoutMeta } from "@/lib/payoutChoice";
+import type { PayoutInfo } from "@/lib/types";
 import type { AppSettings, Contest, Payment, Profile } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ find?: string }> }) {
   const { supabase, user } = await requireAdmin();
+  const find = String((await searchParams).find ?? "").trim().slice(0, 60);
   const [{ data: settings }, { data: invite }, { data: contests }, { data: people }, { data: pays }] = await Promise.all([
     supabase.from("app_settings").select("*").eq("id", 1).single<AppSettings>(),
     supabase.from("invite").select("code").eq("id", 1).single<{ code: string }>(),
@@ -35,11 +40,13 @@ export default async function AdminPage() {
   waiting.forEach((p) => pendingBy.set(p.contest_id, (pendingBy.get(p.contest_id) ?? 0) + 1));
   // Which players sign in with a name and PIN (only the server can read this list).
   const service = createAdminClient();
-  const [{ data: pinRows }, { data: pickRows }, { data: authList }] = await Promise.all([
+  const [{ data: pinRows }, { data: pickRows }, { data: authList }, { data: payoutRows }] = await Promise.all([
     service.from("pin_logins").select("user_id, name_key"),
     // Picks stay hidden from everyone until kickoff, so count them with the server key.
     service.from("picks").select("user_id"),
     service.auth.admin.listUsers({ perPage: 1000 }),
+    // The Venmo / Cash App players saved for getting paid (missing until that SQL is run, which is fine).
+    service.from("payout_info").select("*"),
   ]);
   const pinName = new Map((pinRows ?? []).map((r) => [r.user_id as string, r.name_key as string]));
   const pickCount = new Map<string, number>();
@@ -51,6 +58,13 @@ export default async function AdminPage() {
   const unfinished = new Set((authList?.users ?? [])
     .filter((u) => u.email?.endsWith("@players.pickem.invalid") && !pinName.has(u.id)).map((u) => u.id));
   const realBy = new Map((authList?.users ?? []).map((u) => [u.id, fullName(realNameOf(u.user_metadata))]));
+  // The names each player pays from: what Nicole typed in, plus what they saved for getting paid.
+  const savedBy = new Map(((payoutRows ?? []) as PayoutInfo[]).map((r) => [r.user_id, r]));
+  const adminHandlesBy = new Map((authList?.users ?? []).map((u) => [u.id, payHandlesOf(u.app_metadata)]));
+  const knownBy = new Map<string, KnownHandles>((authList?.users ?? []).map((u) =>
+    [u.id, combineHandles(adminHandlesBy.get(u.id)!, withPayoutMeta(u.id, savedBy.get(u.id), u.user_metadata))]));
+  const labelsOf = (id: string) => { const k = knownBy.get(id); return k ? handleLabels(k) : []; };
+  const found = find ? players.filter((p) => !p.is_admin && matchesSearch(find, knownBy.get(p.id) ?? combineHandles(payHandlesOf(null)), [p.display_name, realBy.get(p.id)])) : [];
   const login = (id: string) => (pinName.has(id) ? "name + PIN" : unfinished.has(id) ? "unfinished sign-up, can't sign in" : "email");
   // Accounts whose names look like someone else's, probably the same person who joined twice.
   const alikeOf = new Map(players.map((p) => [p.id, players.filter((o) => o.id !== p.id && looksAlike(o.display_name, p.display_name))]));
@@ -90,6 +104,7 @@ export default async function AdminPage() {
                       {realBy.get(p.user_id) && <span className="text-slate-300"> ({realBy.get(p.user_id)})</span>}
                       <span className="text-slate-400"> says they sent {money(Number(c.entry_fee))} by {METHOD_LABEL[p.method]} · {c.name}</span>
                       <span className="block text-xs text-slate-500">Tapped &quot;I paid&quot; {payTime(p.submitted_at)}</span>
+                      {labelsOf(p.user_id).length > 0 && <span className="block text-xs text-sky-300">Pays from {labelsOf(p.user_id).join(" · ")}</span>}
                     </span>
                     <span className="flex gap-2">
                       <form action={verifyPayment.bind(null, p.contest_id, p.user_id, true)}><button className="btn-primary">Confirm received</button></form>
@@ -101,6 +116,33 @@ export default async function AdminPage() {
             </ul>
           </>
         )}
+      </section>
+
+      <section id="who-paid" className="card space-y-3">
+        <h2 className="text-lg font-bold">Who sent this?</h2>
+        <p className="text-sm text-slate-500">
+          Got money from a name you don&apos;t recognize? Type the Venmo name, $cashtag, or phone number to find the player.
+        </p>
+        <form method="get" action="/admin#who-paid" className="flex flex-wrap gap-2">
+          <input name="find" className="input min-w-0 flex-1" placeholder="$smash228" defaultValue={find} aria-label="Venmo, Cash App, phone, or name" />
+          <button className="btn-primary">Find</button>
+          {find && <Link href="/admin#who-paid" className="btn-ghost">Clear</Link>}
+        </form>
+        {find && (found.length === 0 ? (
+          <p className="text-sm text-amber-300">
+            No player has &ldquo;{find}&rdquo; saved yet. Once you know who it is, tap <strong>Add payment names</strong> next to them under Players below.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+            {found.map((p) => (
+              <li key={p.id} className="py-2">
+                <a href={`#player-${p.id}`} className="font-semibold underline">{p.display_name}</a>
+                {realBy.get(p.id) && <span className="text-slate-300"> ({realBy.get(p.id)})</span>}
+                {labelsOf(p.id).length > 0 && <span className="block text-xs text-sky-300">{labelsOf(p.id).join(" · ")}</span>}
+              </li>
+            ))}
+          </ul>
+        ))}
       </section>
 
       <section className="card space-y-2">
@@ -182,7 +224,7 @@ export default async function AdminPage() {
         )}
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {players.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <li key={p.id} id={`player-${p.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
               <span className="font-semibold">
                 {p.display_name}
                 {!p.is_admin && (realBy.get(p.id)
@@ -198,6 +240,9 @@ export default async function AdminPage() {
                     possible duplicate of {alikeOf.get(p.id)!.map((o) => o.display_name).join(", ")}
                   </span>
                 )}
+                {!p.is_admin && labelsOf(p.id).length > 0 && (
+                  <span className="block text-xs font-normal text-sky-300">Pays from {labelsOf(p.id).join(" · ")}</span>
+                )}
               </span>
               {p.id !== user.id && (
                 <span className="flex flex-wrap items-center justify-end gap-2">
@@ -207,6 +252,9 @@ export default async function AdminPage() {
                   <form action={setMember.bind(null, p.id, !p.is_member)}>
                     <button className="btn-ghost">{p.is_member ? "Remove from pool" : "Let in"}</button>
                   </form>
+                  {!p.is_admin && (
+                    <PayHandlesEditor id={p.id} name={p.display_name} handles={adminHandlesBy.get(p.id) ?? payHandlesOf(null)} />
+                  )}
                   {!p.is_admin && (
                     <PlayerTools id={p.id} name={p.display_name} picks={pickCount.get(p.id) ?? 0} payments={payCount.get(p.id) ?? 0}
                       suggest={(alikeOf.get(p.id) ?? []).sort((a, b) => (pickCount.get(b.id) ?? 0) - (pickCount.get(a.id) ?? 0))[0]?.id}
