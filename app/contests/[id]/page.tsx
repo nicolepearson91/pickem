@@ -4,6 +4,7 @@ import ContestView from "@/components/ContestView";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fullName, realNameOf } from "@/lib/realname";
 import { withPayoutMeta } from "@/lib/payoutChoice";
+import { selectAll } from "@/lib/selectAll";
 import type { AppSettings, Contest, Game, Payment, Payout, PayoutInfo, Pick, Profile, Tiebreaker } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,8 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
   const [contest, games, picks, tbs, pays, people, settings, players, payouts, payoutInfo] = await Promise.all([
     supabase.from("contests").select("*").eq("id", cid).maybeSingle<Contest>(),
     supabase.from("games").select("*").eq("contest_id", cid).order("kickoff").order("id"),
-    supabase.from("picks").select("user_id, game_id, contest_id, side").eq("contest_id", cid),
+    selectAll<Pick>((from, to) => supabase.from("picks").select("user_id, game_id, contest_id, side").eq("contest_id", cid)
+      .order("user_id").order("game_id").range(from, to)).then((data) => ({ data })),
     supabase.from("tiebreakers").select("*").eq("contest_id", cid),
     supabase.from("payments").select("*").eq("contest_id", cid),
     supabase.from("profiles").select("id, display_name, is_admin, is_member"),

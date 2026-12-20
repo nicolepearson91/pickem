@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { contestStandings } from "@/lib/scoring";
+import { selectAll } from "@/lib/selectAll";
 import { fullName, realNameOf, type RealName } from "@/lib/realname";
 import LocalTime from "@/components/LocalTime";
 import type { Contest, Game, Pick, Profile, Side, Tiebreaker } from "@/lib/types";
@@ -31,7 +32,8 @@ export default async function AllPicksPage({ searchParams }: { searchParams: Pro
   const service = createAdminClient();
   const [{ data: gameRows }, { data: pickRows }, { data: tbRows }, { data: people }, { data: authList }] = await Promise.all([
     supabase.from("games").select("*").eq("contest_id", contest.id).order("kickoff").order("id"),
-    service.from("picks").select("user_id, game_id, contest_id, side").eq("contest_id", contest.id),
+    selectAll<Pick>((from, to) => service.from("picks").select("user_id, game_id, contest_id, side").eq("contest_id", contest.id)
+      .order("user_id").order("game_id").range(from, to)).then((data) => ({ data })),
     service.from("tiebreakers").select("user_id, contest_id, total_points").eq("contest_id", contest.id),
     supabase.from("profiles").select("id, display_name, is_admin, is_member"),
     service.auth.admin.listUsers({ perPage: 1000 }),

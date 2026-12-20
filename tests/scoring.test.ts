@@ -51,3 +51,10 @@ test("season totals and weeks won", () => {
 test("ordinal", () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st"]);
 });
+
+test("selectAll keeps asking past the 1,000-row cap", async () => {
+  const { selectAll } = await import("../lib/selectAll.ts");
+  const all = Array.from({ length: 2345 }, (_, i) => i);
+  const got = await selectAll<number>(async (from, to) => ({ data: all.slice(from, to + 1), error: null }));
+  assert.equal(got.length, 2345);
+});

@@ -3,6 +3,7 @@ import { requireMember } from "@/lib/auth";
 import { contestStandings, ordinal, seasonStandings } from "@/lib/scoring";
 import type { Contest, Game, League, Payment, Pick, Profile, Tiebreaker } from "@/lib/types";
 import { money, potTotals } from "@/lib/payments";
+import { selectAll } from "@/lib/selectAll";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,12 @@ export default async function StandingsPage({ searchParams }: { searchParams: Pr
     .eq("league", league).eq("season", season).order("week");
   const list = (contests ?? []) as (Contest & { games: Game[] })[];
   const ids = list.map((c) => c.id);
-  const [{ data: picks }, { data: tbs }, { data: people }, { data: pays }] = await Promise.all([
-    ids.length ? supabase.from("picks").select("user_id, game_id, contest_id, side").in("contest_id", ids) : { data: [] },
-    ids.length ? supabase.from("tiebreakers").select("*").in("contest_id", ids) : { data: [] },
+  // A whole season of picks runs to thousands of rows, past Supabase's 1,000-row cap, so fetch every page.
+  const [picks, tbs, { data: people }, { data: pays }] = await Promise.all([
+    ids.length ? selectAll<Pick>((from, to) => supabase.from("picks").select("user_id, game_id, contest_id, side").in("contest_id", ids)
+      .order("contest_id").order("user_id").order("game_id").range(from, to)) : [],
+    ids.length ? selectAll<Tiebreaker>((from, to) => supabase.from("tiebreakers").select("*").in("contest_id", ids)
+      .order("contest_id").order("user_id").range(from, to)) : [],
     supabase.from("profiles").select("id, display_name, is_admin, is_member"),
     ids.length ? supabase.from("payments").select("contest_id, status").in("contest_id", ids) : { data: [] },
   ]);
@@ -35,8 +39,8 @@ export default async function StandingsPage({ searchParams }: { searchParams: Pr
     finished: c.games.length > 0 && c.games.every((g) => g.state === "post"),
     rows: contestStandings(
       (people ?? []) as Profile[], c.games,
-      ((picks ?? []) as Pick[]).filter((p) => p.contest_id === c.id),
-      ((tbs ?? []) as Tiebreaker[]).filter((t) => t.contest_id === c.id),
+      picks.filter((p) => p.contest_id === c.id),
+      tbs.filter((t) => t.contest_id === c.id),
       c.tiebreaker_game_id,
     ),
   }));
