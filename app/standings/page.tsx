@@ -4,6 +4,7 @@ import { contestStandings, ordinal, seasonStandings } from "@/lib/scoring";
 import type { Contest, Game, League, Payment, Pick, Profile, Tiebreaker } from "@/lib/types";
 import { money, potTotals } from "@/lib/payments";
 import { selectAll } from "@/lib/selectAll";
+import FreshScores from "@/components/FreshScores";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export default async function StandingsPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-5">
+      <FreshScores games={list.flatMap((c) => c.games).filter((g) => g.state !== "post").map(({ state, kickoff }) => ({ state, kickoff }))} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-3xl font-black">Season standings</h1>
         <div className="flex flex-wrap gap-1">
