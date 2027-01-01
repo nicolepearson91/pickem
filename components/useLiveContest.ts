@@ -3,13 +3,14 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { Game } from "@/lib/types";
+import type { LiveGame } from "@/lib/live";
+import { useFreshScores } from "./useFreshScores";
 
 /**
  * Keeps a contest page live: listens for database changes on this contest and re-renders,
- * and while any game is underway nudges the score sync about once a minute.
+ * and keeps scores fresh while games are on (see useFreshScores).
  */
-export function useLiveContest(contestId: number, games: Pick<Game, "state" | "kickoff">[]) {
+export function useLiveContest(contestId: number, games: LiveGame[]) {
   const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -44,16 +45,5 @@ export function useLiveContest(contestId: number, games: Pick<Game, "state" | "k
     };
   }, [contestId, router]);
 
-  const needsSync = games.some(
-    (g) => g.state === "in" || (g.state === "pre" && new Date(g.kickoff).getTime() < Date.now() + 5 * 60_000),
-  );
-  useEffect(() => {
-    if (!needsSync) return;
-    const ping = () => fetch("/api/sync-scores", { method: "POST" }).catch(() => {});
-    ping();
-    const t = setInterval(ping, 60_000);
-    // Also refresh once a minute so locks and clocks stay current even without a change event.
-    const r = setInterval(() => router.refresh(), 60_000);
-    return () => { clearInterval(t); clearInterval(r); };
-  }, [needsSync, router]);
+  useFreshScores(games);
 }

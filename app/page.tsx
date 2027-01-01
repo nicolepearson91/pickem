@@ -6,6 +6,7 @@ import InviteFriendsButton from "@/components/InviteFriendsButton";
 import { inviteLink } from "@/lib/invite";
 import PushToggle from "@/components/PushToggle";
 import { pushReady } from "@/lib/push";
+import FreshScores from "@/components/FreshScores";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,7 @@ export default async function Home() {
 
   return (
     <div className="space-y-8">
+      <FreshScores games={list.flatMap((c) => c.games).filter((g) => g.state !== "post").map(({ state, kickoff }) => ({ state, kickoff }))} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black">Pick ems</h1>
